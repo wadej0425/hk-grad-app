@@ -1,0 +1,189 @@
+// Prisma 7 schema — 香港研究生申请 DIY 助手
+// 数据库：SQLite（经 @prisma/adapter-libsql 纯 JS 驱动）
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  // url 已移至 prisma.config.ts（Prisma 7 变更）
+}
+
+// ============ 学校 ============
+model School {
+  id           String    @id @default(cuid())
+  code         String    @unique // hku / cuhk / hkust / polyu / cityu / hkbu / lingnan / eduhk
+  nameEn       String // The University of Hong Kong
+  nameZh       String // 香港大学
+  shortName    String // HKU
+  logoUrl      String?
+  officialUrl  String
+  admissionUrl String? // 研究生招生入口
+  ranking      Int? // QS 排名
+  description  String?
+  programs     Program[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("schools")
+}
+
+// ============ 项目 ============
+model Program {
+  id             String    @id @default(cuid())
+  schoolId       String
+  school         School    @relation(fields: [schoolId], references: [id])
+  code           String? // 项目代码
+  titleEn        String // Master of Arts in ...
+  titleZh        String?
+  degreeType     String // MA / MSc / MEng / MPhil / PhD / EdD
+  category       String // 商科/工程/计算机/人文/社科/教育/传媒/法学/医学/交叉
+  duration       String? // "1 year (FT)"
+  durationMonths Int? // 标准化：全日制月数
+  tuitionFee     String? // 原始文本 "HKD 145,000"
+  tuitionFeeHkd  Int? // 标准化：港币金额
+  currency       String?   @default("HKD")
+  // 入学要求
+  requirements   String? // 原始要求文本
+  gpaRequirement String? // "本科二等荣誉以上"
+  ieltsMin       Float? // 6.5
+  ieltsSubMin    Float? // 小分 6.0
+  toeflMin       Int? // 90
+  greRequired    Boolean?  @default(false)
+  gmatRequired   Boolean?  @default(false)
+  workExpRequired Boolean? @default(false)
+  workExpYears   Int?
+  // 招生
+  intakeTerm     String? // "2026-27 Fall"
+  deadlineMain   DateTime? // 主轮截止
+  deadlineRound2 DateTime?
+  deadlineRound3 DateTime?
+  deadlineNotes  String? // 滚动录取等说明
+  applicationUrl String? // 官方申请系统链接
+  programUrl     String? // 项目介绍页链接
+  // 其它
+  capacity       String? // 招生人数说明
+  tags           String? // JSON 数组字符串：["STEM","热门","转专业友好"]
+  difficulty     Float     @default(1.0) // 录取难度系数 1.0-1.3
+  sourceUrl      String? // 爬虫来源页
+  sourceUpdatedAt DateTime? // 爬取时间
+  isActive       Boolean   @default(true)
+  applications   Application[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([schoolId])
+  @@index([category])
+  @@index([degreeType])
+  @@map("programs")
+}
+
+// ============ 学生档案 ============
+model StudentProfile {
+  id                  String    @id @default(cuid())
+  name                String
+  // 本科背景
+  undergradSchool     String // 本科院校名称
+  undergradTier       String // 985 / 211 / 双一流 / 双非 / 海本
+  undergradCountry    String? // CN / US / UK
+  undergradMajor      String
+  undergradDegree     String? // 学士/硕士
+  undergradGpa        Float? // GPA（4.0 制）
+  undergradGpaScale   Float?   @default(4.0)
+  undergradGpaPercent Float? // 百分制
+  undergradRank       String? // "前10%" / "专业排名 3/120"
+  // 语言
+  ieltsOverall        Float?
+  ieltsSub            String? // JSON: {"L":7,"R":7,"W":6,"S":6}
+  toeflTotal          Int?
+  greScore            Int?
+  gmatScore           Int?
+  // 经历（JSON 数组）
+  internships         String?
+  research            String?
+  projects            String?
+  workExperience      String?
+  awards              String?
+  // 目标
+  targetMajors        String? // JSON 数组
+  targetDegree        String?   @default("硕士")
+  targetSchools       String? // JSON 数组：意向学校 code
+  budgetHkd           Int? // 预算（港币）
+  intakeTerm          String? // 目标入学
+  otherNotes          String? // 个人陈述要点
+  applications        Application[]
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@map("student_profiles")
+}
+
+// ============ 申请记录 ============
+model Application {
+  id          String    @id @default(cuid())
+  programId   String
+  program     Program   @relation(fields: [programId], references: [id])
+  profileId   String
+  profile     StudentProfile @relation(fields: [profileId], references: [id])
+  tier        String // reach / match / safety
+  matchScore  Float? // 0-100 匹配分
+  matchDetail String? // JSON：各维度得分明细
+  status      String    @default("planning")
+  // planning / preparing / submitted / under_review / interview / offer / waitlist / rejected / withdrawn
+  deadline    DateTime? // 该申请适用的截止日
+  submittedAt DateTime?
+  result      String? // offer / reject / waitlist
+  resultDate  DateTime?
+  materials   String? // JSON：[{name,required,done,url,notes}]
+  notes       String?
+  essays      Essay[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([profileId])
+  @@index([programId])
+  @@index([status])
+  @@map("applications")
+}
+
+// ============ 文书 ============
+model Essay {
+  id               String      @id @default(cuid())
+  applicationId    String
+  application      Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  type             String // PS / SOP / CV / RL / additional
+  title            String? // 文书题目
+  promptText       String? // 学校给的原始题目/字数要求
+  wordLimit        Int?
+  content          String // 正文（Markdown/HTML）
+  wordCount        Int?
+  version          Int        @default(1)
+  status           String     @default("draft") // draft / generated / revised / final
+  provider         String? // glm / deepseek
+  model            String? // glm-4.6 / deepseek-chat
+  promptTokens     Int?
+  completionTokens Int?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@index([applicationId])
+  @@map("essays")
+}
+
+// ============ 爬虫任务日志 ============
+model ScraperLog {
+  id         String    @id @default(cuid())
+  schoolCode String
+  runId      String
+  status     String // running / success / partial / failed
+  total      Int       @default(0)
+  inserted   Int       @default(0)
+  updated    Int       @default(0)
+  errors     String? // JSON 错误列表
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@map("scraper_logs")
+}
