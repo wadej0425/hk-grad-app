@@ -11,7 +11,7 @@ export async function saveProfile(formData: FormData) {
   if (!parsed.success) {
     return {
       success: false,
-      message: parsed.error.errors[0]?.message || "数据校验失败，请检查输入",
+      message: parsed.error.issues[0]?.message || "数据校验失败，请检查输入",
     };
   }
 

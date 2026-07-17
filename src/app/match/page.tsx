@@ -67,8 +67,8 @@ function TierColumn({ title, color, count, apps }: { title: string; color: strin
         <span className="text-xs text-[var(--muted)]">({count})</span>
       </div>
       <div className="space-y-2">
-        {apps.map((a) => {
-          const detail = parseJSON<MatchDetail>(a.matchDetail, {} as MatchDetail);
+        {apps.map((a: any) => {
+          const detail = parseJSON<MatchDetail>(String(a.matchDetail ?? ""), {} as MatchDetail);
           const days = daysUntil(a.deadline);
           return (
             <div

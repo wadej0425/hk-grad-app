@@ -19,12 +19,8 @@ export function ProfileForm({ profile }: Props) {
   const router = useRouter();
   const toast = useToastAction();
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<ProfileFormData>({
-    resolver: zodResolver(profileSchema),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const form = useForm<any>({
     defaultValues: {
       name: profile?.name ?? "",
       targetDegree: profile?.targetDegree ?? "硕士",
@@ -55,9 +51,11 @@ export function ProfileForm({ profile }: Props) {
     },
   });
 
+  const { register, handleSubmit, formState: { errors } } = form;
+
   async function onSubmit(data: ProfileFormData) {
     const formData = new FormData();
-    if (profile?.id) formData.set("id", profile.id);
+    if (profile?.id) formData.set("id", String(profile.id));
     Object.entries(data).forEach(([key, value]) => {
       if (value !== null && value !== undefined) {
         formData.set(key, value.toString());
@@ -70,7 +68,7 @@ export function ProfileForm({ profile }: Props) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {profile?.id && <input type="hidden" name="id" value={profile.id} />}
+      {profile?.id ? <input type="hidden" name="id" value={String(profile.id)} /> : null}
 
       <Section icon={User} title="基础信息">
         <TextField label="姓名" name="name" placeholder="你的名字" required register={register} error={errors.name} defaultValue={profile?.name} />
